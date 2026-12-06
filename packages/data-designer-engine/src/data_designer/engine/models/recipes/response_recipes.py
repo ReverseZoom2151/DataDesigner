@@ -8,7 +8,7 @@ from collections.abc import Callable
 
 from pydantic import BaseModel
 
-from data_designer.config.utils.code_lang import CodeLang
+from data_designer.config.utils.code_lang import SQL_DIALECTS, CodeLang
 from data_designer.engine.models.parsers.errors import ParserException
 from data_designer.engine.models.parsers.parser import LLMResponseParser
 from data_designer.engine.models.parsers.postprocessors import (
@@ -232,6 +232,27 @@ class PydanticResponseRecipe(ResponseRecipe[BaseModel]):
         return parse_fn
 
 
+_FENCE_ALIASES = {
+    "py": "python",
+    "sh": "bash",
+    "shell": "bash",
+    "js": "javascript",
+    "ts": "typescript",
+    "c++": "cpp",
+    "cs": "csharp",
+    "c#": "csharp",
+    "golang": "go",
+    "rs": "rust",
+    "postgresql": "sql",
+    **{label: "sql" for dialect in SQL_DIALECTS for label in (dialect.value, dialect.value.partition(":")[2])},
+}
+
+
+def _fence_language(label: str) -> str:
+    language = label.strip().lower()
+    return _FENCE_ALIASES.get(language, language)
+
+
 class CodeResponseRecipe(ResponseRecipe[str]):
     """Obtain a code snippet from an LLM."""
 
@@ -283,7 +304,7 @@ class CodeResponseRecipe(ResponseRecipe[str]):
                 ) from None
 
             # Only report this as a parser error if there was a mismatch.
-            if code_block.code_lang and code_block.code_lang != self.syntax:
+            if code_block.code_lang and _fence_language(code_block.code_lang) != _fence_language(self.syntax):
                 raise ParserException(
                     f"Responded with code not matching the requested syntax ({self.syntax}).",
                     source=response,

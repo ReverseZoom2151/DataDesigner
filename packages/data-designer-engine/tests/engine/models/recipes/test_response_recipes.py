@@ -454,6 +454,37 @@ def test_code_response():
     assert recipe.parse(response) == example
 
 
+@pytest.mark.parametrize(
+    ("syntax", "fence"),
+    [
+        ("python", "Python"),
+        ("python", "py"),
+        ("bash", "sh"),
+        ("bash", "shell"),
+        ("javascript", "js"),
+        ("typescript", "ts"),
+        ("cpp", "c++"),
+        ("csharp", "cs"),
+        ("csharp", "c#"),
+        ("go", "golang"),
+        ("rust", "rs"),
+        ("sql:postgres", "SQL"),
+        ("sql:postgres", "postgresql"),
+        ("sql:mysql", "mysql"),
+        ("sql:postgres", "SQL:POSTGRES"),
+        ("custom", "Custom"),
+    ],
+)
+def test_code_response_accepts_language_aliases(syntax, fence):
+    assert CodeResponseRecipe(syntax=syntax).parse(f"```{fence}\nexample\n```") == "example"
+
+
+@pytest.mark.parametrize(("syntax", "fence"), [("python", "js"), ("c", "cpp"), ("sql", "nosql")])
+def test_code_response_rejects_different_language(syntax, fence):
+    with pytest.raises(ParserException, match="not matching the requested syntax"):
+        CodeResponseRecipe(syntax=syntax).parse(f"```{fence}\nexample\n```")
+
+
 def test_code_response_sys_prompt():
     assert "hooplah" in CodeResponseRecipe(syntax="hooplah").task_instructions
 
